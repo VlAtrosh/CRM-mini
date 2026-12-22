@@ -13,19 +13,24 @@ public class ExcelImportService
     private static readonly string[] Stages =
         { "Первичный контакт", "Переговоры", "КП отправлено", "Договор", "Оплата", "Отказ" };
 
-    public async Task<string> ImportAsync(Stream xlsx)
+    public async Task<int> ImportAsync(Stream xlsx)
     {
         using var wb = new XLWorkbook(xlsx);
-        var log = new List<string>();
 
-        // --- КЛИЕНТЫ ---
+        var run = new ImportRun { StartedAt = DateTime.UtcNow, Status = "running" };
+        _db.ImportRuns.Add(run);
+        await _db.SaveChangesAsync();
+
+        var errors = new List<ImportError>();
+
+        // --- Клиенты ---
         var wsClients = wb.Worksheet("Клиенты");
         int clientStart = FindHeaderRow(wsClients, "ID", column: 2) + 1;
 
         var clients = new List<Client>();
         foreach (var row in wsClients.RowsUsed().Where(r => r.RowNumber() >= clientStart))
         {
-            var idCell = row.Cell(2).GetString().Trim(); // столбец B
+            var idCell = row.Cell(2).GetString().Trim();
             if (string.IsNullOrEmpty(idCell)) continue;
 
             try
@@ -43,14 +48,19 @@ public class ExcelImportService
             }
             catch (Exception ex)
             {
-                log.Add($"Клиенты, строка {row.RowNumber()}: {ex.Message}");
+                errors.Add(new ImportError
+                {
+                    RunId = run.Id, Sheet = "Клиенты",
+                    RowNum = row.RowNumber(), Message = ex.Message
+                });
             }
         }
         _db.Clients.AddRange(clients);
         await _db.SaveChangesAsync();
-        log.Add($"Клиентов: {clients.Count}");
+        run.ClientsOk = clients.Count;
+        run.ClientsErr = errors.Count(e => e.Sheet == "Клиенты");
 
-        // --- СДЕЛКИ ---
+        // --- Сделки ---
         var wsDeals = wb.Worksheet("Сделки");
         int dealStart = FindHeaderRow(wsDeals, "ID", column: 2) + 1;
 
@@ -58,29 +68,28 @@ public class ExcelImportService
         var deals = new List<Deal>();
         foreach (var row in wsDeals.RowsUsed().Where(r => r.RowNumber() >= dealStart))
         {
-            var idCell = row.Cell(2).GetString().Trim(); // столбец B
+            var idCell = row.Cell(2).GetString().Trim();
             if (string.IsNullOrEmpty(idCell)) continue;
+            if (!int.TryParse(idCell, out int id)) continue;
 
             int rowNum = row.RowNumber();
             try
             {
-                int id         = int.Parse(idCell);
                 int clientId   = int.Parse(row.Cell(3).GetString().Trim());
                 decimal amount = decimal.Parse(row.Cell(4).GetString().Trim());
                 string stage   = row.Cell(5).GetString().Trim();
-                DateTime date = DateTime.SpecifyKind(
-                    DateTime.Parse(row.Cell(6).GetString().Trim()),
-                    DateTimeKind.Utc);
+                DateTime date  = DateTime.SpecifyKind(
+                    DateTime.Parse(row.Cell(6).GetString().Trim()), DateTimeKind.Utc);
                 string? mgr    = row.Cell(7).GetString();
 
                 if (!clientIds.Contains(clientId))
-                { log.Add($"Строка {rowNum}: сделка {id} — клиент {clientId} не существует"); continue; }
+                    throw new InvalidOperationException($"Сделка {id}: клиент {clientId} не существует (FK)");
 
                 if (amount <= 0)
-                { log.Add($"Строка {rowNum}: сделка {id} — сумма {amount} <= 0"); continue; }
+                    throw new InvalidOperationException($"Сделка {id}: сумма {amount} <= 0");
 
                 if (!Stages.Contains(stage))
-                { log.Add($"Строка {rowNum}: сделка {id} — стадия «{stage}» вне справочника"); continue; }
+                    throw new InvalidOperationException($"Сделка {id}: стадия «{stage}» вне справочника");
 
                 deals.Add(new Deal
                 {
@@ -90,17 +99,27 @@ public class ExcelImportService
             }
             catch (Exception ex)
             {
-                log.Add($"Сделки, строка {rowNum}: {ex.Message}");
+                errors.Add(new ImportError
+                {
+                    RunId = run.Id, Sheet = "Сделки",
+                    RowNum = rowNum, Message = ex.Message
+                });
             }
         }
         _db.Deals.AddRange(deals);
         await _db.SaveChangesAsync();
-        log.Add($"Сделок принято: {deals.Count}, отбраковано: {33 - deals.Count}");
+        run.DealsOk = deals.Count;
+        run.DealsErr = errors.Count(e => e.Sheet == "Сделки");
 
-        return string.Join("\n", log);
+        // --- Финализация ---
+        _db.ImportErrors.AddRange(errors);
+        run.FinishedAt = DateTime.UtcNow;
+        run.Status = "committed";
+        await _db.SaveChangesAsync();
+
+        return run.Id;
     }
 
-    // Ищет строку с заголовком (например "ID") в указанном столбце
     private static int FindHeaderRow(IXLWorksheet ws, string headerText, int column)
     {
         foreach (var row in ws.RowsUsed())

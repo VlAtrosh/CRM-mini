@@ -167,7 +167,7 @@ namespace MiniCrm.Migrations
                     b.Property<int>("AccessIpsOk")
                         .HasColumnType("integer");
 
-                    b.Property<int>("ClientErr")
+                    b.Property<int>("ClientsErr")
                         .HasColumnType("integer");
 
                     b.Property<int>("ClientsOk")

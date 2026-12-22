@@ -1,0 +1,56 @@
+@model MiniCrm.Models.ImportRun
+@{
+    ViewData["Title"] = "Статистика импорта";
+}
+
+<h2>Статистика импорта #@Model.Id</h2>
+
+<p>
+    Начат: @Model.StartedAt.ToString("yyyy-MM-dd HH:mm:ss") UTC<br />
+    Завершён: @(Model.FinishedAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—") UTC<br />
+    Статус: <b>@Model.Status</b>
+</p>
+
+<table class="table table-bordered" style="max-width: 600px;">
+    <thead>
+        <tr><th>Лист</th><th>Принято</th><th>Отбраковано</th></tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td>Клиенты</td>
+            <td>@Model.ClientsOk</td>
+            <td>@Model.ClientsErr</td>
+        </tr>
+        <tr>
+            <td>Сделки</td>
+            <td>@Model.DealsOk</td>
+            <td>@Model.DealsErr</td>
+        </tr>
+    </tbody>
+</table>
+
+@if (Model.Errors.Any())
+{
+    <h3>Ошибки построчно</h3>
+    <table class="table table-striped">
+        <thead>
+            <tr><th>Лист</th><th>Строка</th><th>Сообщение</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var e in Model.Errors.OrderBy(e => e.Sheet).ThenBy(e => e.RowNum))
+        {
+            <tr>
+                <td>@e.Sheet</td>
+                <td>@e.RowNum</td>
+                <td>@e.Message</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>Ошибок нет.</p>
+}
+
+<a href="/Import">← Загрузить ещё</a>
