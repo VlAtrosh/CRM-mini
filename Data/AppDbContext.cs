@@ -12,6 +12,7 @@ public class AppDbContext : DbContext
     public DbSet<AccessIp> AccessIps => Set<AccessIp>();
     public DbSet<ImportRun> ImportRuns => Set<ImportRun>();
     public DbSet<ImportError> ImportErrors => Set<ImportError>();
+    public DbSet<Note> Notes => Set<Note>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -32,5 +33,15 @@ public class AppDbContext : DbContext
             .WithOne(e => e.Run)
             .HasForeignKey(e => e.RunId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        mb.Entity<Note>()
+            .HasOne(n => n.Client).WithMany(c => c.Notes)
+            .HasForeignKey(n => n.ClientId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        mb.Entity<Note>()
+            .HasOne(n => n.Deal).WithMany(d => d.Notes)
+            .HasForeignKey(n => n.DealId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

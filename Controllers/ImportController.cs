@@ -2,9 +2,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MiniCrm.Data;
 using MiniCrm.Services;
+using Microsoft.AspNetCore.Authorization;
 
 namespace MiniCrm.Controllers;
 
+[Authorize(Policy = "AdminOnly")]
 public class ImportController : Controller
 {
     private readonly ExcelImportService _svc;

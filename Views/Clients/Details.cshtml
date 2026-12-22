@@ -1,0 +1,68 @@
+@model MiniCrm.Models.Client
+@{
+    ViewData["Title"] = $"Клиент #{Model.Id}";
+}
+
+<h2>@Model.Company</h2>
+<p>
+    <b>ID:</b> @Model.Id<br />
+    <b>Контакт:</b> @Model.Contact<br />
+    <b>Email:</b> @Model.Email<br />
+    <b>Телефон:</b> @Model.Phone<br />
+    <b>Город:</b> @Model.City<br />
+    <b>Отрасль:</b> @Model.Industry
+</p>
+
+<h3>История сделок</h3>
+@if (Model.Deals.Any())
+{
+    <table class="table table-sm">
+        <thead>
+            <tr><th>ID</th><th>Сумма</th><th>Стадия</th><th>Дата</th><th>Менеджер</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var d in Model.Deals.OrderBy(d => d.CreatedAt))
+        {
+            <tr>
+                <td>@d.Id</td>
+                <td>@d.Amount.ToString("N0") ₽</td>
+                <td>@d.Stage</td>
+                <td>@d.CreatedAt.ToString("yyyy-MM-dd")</td>
+                <td>@d.Manager</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>Сделок нет.</p>
+}
+
+<h3>Заметки</h3>
+<form method="post" action="/Clients/AddNote" class="mb-3">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="clientId" value="@Model.Id" />
+    <textarea name="text" class="form-control mb-2" rows="2"
+              placeholder="Итоги звонка..."></textarea>
+    <button type="submit" class="btn btn-success">Добавить заметку</button>
+</form>
+
+@if (Model.Notes.Any())
+{
+    <ul class="list-group">
+    @foreach (var n in Model.Notes.OrderByDescending(n => n.CreatedAt))
+    {
+        <li class="list-group-item">
+            <div>@n.Text</div>
+            <small class="text-muted">@n.CreatedAt.ToString("yyyy-MM-dd HH:mm") UTC · IP: @n.AuthorIp</small>
+        </li>
+    }
+    </ul>
+}
+else
+{
+    <p>Заметок нет.</p>
+}
+
+<p class="mt-3"><a href="/Clients">← К списку клиентов</a></p>

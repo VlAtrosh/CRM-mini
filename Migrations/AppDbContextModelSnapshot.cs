@@ -194,6 +194,42 @@ namespace MiniCrm.Migrations
                     b.ToTable("ImportRuns");
                 });
 
+            modelBuilder.Entity("MiniCrm.Models.Note", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AuthorIp")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DealId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("DealId");
+
+                    b.ToTable("Notes");
+                });
+
             modelBuilder.Entity("MiniCrm.Models.Deal", b =>
                 {
                     b.HasOne("MiniCrm.Models.Client", "Client")
@@ -216,9 +252,34 @@ namespace MiniCrm.Migrations
                     b.Navigation("Run");
                 });
 
+            modelBuilder.Entity("MiniCrm.Models.Note", b =>
+                {
+                    b.HasOne("MiniCrm.Models.Client", "Client")
+                        .WithMany("Notes")
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MiniCrm.Models.Deal", "Deal")
+                        .WithMany("Notes")
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Client");
+
+                    b.Navigation("Deal");
+                });
+
             modelBuilder.Entity("MiniCrm.Models.Client", b =>
                 {
                     b.Navigation("Deals");
+
+                    b.Navigation("Notes");
+                });
+
+            modelBuilder.Entity("MiniCrm.Models.Deal", b =>
+                {
+                    b.Navigation("Notes");
                 });
 
             modelBuilder.Entity("MiniCrm.Models.ImportRun", b =>

@@ -21,4 +21,6 @@ public class Deal
 
     [MaxLength(100)]
     public string? Manager {get; set;} = "";
+
+    public List<Note> Notes { get; set; } = new();
 }

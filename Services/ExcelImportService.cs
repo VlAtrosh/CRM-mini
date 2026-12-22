@@ -60,7 +60,6 @@ public class ExcelImportService
         run.ClientsOk = clients.Count;
         run.ClientsErr = errors.Count(e => e.Sheet == "Клиенты");
 
-        // --- Сделки ---
         var wsDeals = wb.Worksheet("Сделки");
         int dealStart = FindHeaderRow(wsDeals, "ID", column: 2) + 1;
 
@@ -110,6 +109,92 @@ public class ExcelImportService
         await _db.SaveChangesAsync();
         run.DealsOk = deals.Count;
         run.DealsErr = errors.Count(e => e.Sheet == "Сделки");
+
+
+        var wsIps = wb.Worksheet("IP-доступ");
+        int ipStart = FindHeaderRow(wsIps, "IP-адрес", column: 2) + 1;
+
+        var existingIps = await _db.AccessIps.Select(a => a.Ip).ToListAsync();
+        var existingSet = existingIps.ToHashSet();
+        var newIps = new List<AccessIp>();
+
+        int nextId = (await _db.AccessIps.AnyAsync())
+            ? await _db.AccessIps.MaxAsync(a => a.Id) + 1
+            : 1;
+
+        foreach (var row in wsIps.RowsUsed().Where(r => r.RowNumber() >= ipStart))
+        {
+            var ip = row.Cell(2).GetString().Trim();
+            if (string.IsNullOrEmpty(ip)) continue;
+
+            try
+            {
+                if (existingSet.Contains(ip)) continue; // уже есть — пропускаем
+
+                string roleRaw = row.Cell(3).GetString().Trim();
+                string role = roleRaw switch
+                {
+                    "Администратор" => "admin",
+                    "Клиент"        => "client",
+                    "Запрещён"      => "deny",
+                    _ => throw new InvalidOperationException($"Неизвестная роль: «{roleRaw}»")
+                };
+
+                string? device = row.Cell(4).GetString();
+                string? comment = row.Cell(5).GetString();
+                string ttlRaw = row.Cell(6).GetString().Trim();
+
+                int? ttlHours = null;
+                if (!string.IsNullOrEmpty(ttlRaw) && ttlRaw != "—" && ttlRaw != "-")
+                {
+                    if (!int.TryParse(ttlRaw, out int t))
+                        throw new InvalidOperationException($"TTL не число: «{ttlRaw}»");
+                    ttlHours = t;
+                }
+
+                newIps.Add(new AccessIp
+                {
+                    Id = nextId++,
+                    Ip = ip,
+                    Role = role,
+                    Device = device,
+                    Comment = comment,
+                    TtlHours = ttlHours,
+                    TtlUntil = ttlHours.HasValue ? DateTime.UtcNow.AddHours(ttlHours.Value) : null,
+                    AddedAt = DateTime.UtcNow
+                });
+                existingSet.Add(ip);
+            }
+            catch (Exception ex)
+            {
+                errors.Add(new ImportError
+                {
+                    RunId = run.Id, Sheet = "IP-доступ",
+                    RowNum = row.RowNumber(), Message = ex.Message
+                });
+            }
+        }
+
+        if (!existingSet.Contains("::1"))
+        {
+            newIps.Add(new AccessIp
+            {
+                Id = nextId++,
+                Ip = "::1",
+                Role = "admin",
+                Device = "ВМ (IPv6 localhost)",
+                Comment = "Локальная разработка",
+                TtlHours = null,
+                TtlUntil = null,
+                AddedAt = DateTime.UtcNow
+            });
+        }
+
+        _db.AccessIps.AddRange(newIps);
+        await _db.SaveChangesAsync();
+        run.AccessIpsOk = newIps.Count;
+        run.AccessIpsErr = errors.Count(e => e.Sheet == "IP-доступ");
+
 
         // --- Финализация ---
         _db.ImportErrors.AddRange(errors);

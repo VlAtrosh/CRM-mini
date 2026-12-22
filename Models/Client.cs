@@ -26,4 +26,6 @@ public class Client {
 
     public List<Deal> Deals {get; set;} = new();
 
+    public List<Note> Notes { get; set; } = new();
+
 }
