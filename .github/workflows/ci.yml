@@ -1,13 +1,16 @@
+name: CI
+
 on:
   push:
     branches: [main, dev]
-  pull_request: [main]
+  pull_request:
+    branches: [main]
 
 jobs:
   build-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: acrions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -17,5 +20,5 @@ jobs:
       - name: Restore
         run: dotnet restore MiniCrm.csproj
 
-      - name: build
+      - name: Build
         run: dotnet build MiniCrm.csproj --no-restore
