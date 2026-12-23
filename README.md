@@ -195,7 +195,6 @@ docker exec -it minicrm-pg psql -U postgres -d minicrm -c "SELECT \"Id\", \"At\"
 # Проверить, что сделок 531/532/533 нет
 docker exec -it minicrm-pg psql -U postgres -d minicrm -c "SELECT * FROM \"Deals\" WHERE \"Id\" IN (531,532,533);"
 ```
-```
 
 ## Что изменилось по сравнению со старой версией
 
