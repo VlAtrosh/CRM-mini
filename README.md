@@ -1,6 +1,7 @@
+
 # Mini-CRM (Вариант 4)
 
-Веб-приложение на ASP.NET Core MVC + PostgreSQL. Импорт клиентов и сделок из Excel с валидацией, роли по IP (телефон — клиент, ВМ — админ), аудит и защита от подмены заголовков.
+Веб-приложение на ASP.NET Core MVC + PostgreSQL. Импорт клиентов и сделок из Excel с валидацией, роли по IP (телефон — клиент, ВМ — админ), админ-панель IP, аудит запросов в БД и защита от подмены заголовков.
 
 ## Стек
 
@@ -47,14 +48,22 @@ dotnet tool install --global dotnet-ef
 dotnet ef database update
 ```
 
-### 5. Запустить
+### 5. Засеять localhost (обязательно при первой чистой БД)
+
+`/Import` защищён политикой `AdminOnly`, а middleware пускает только IP из `AccessIps`. На чистой БД таблицы нет — без `::1` не попасть даже на импорт. Вставляем вручную:
+
+```bash
+docker exec -it minicrm-pg psql -U postgres -d minicrm -c "INSERT INTO \"AccessIps\" (\"Id\", \"Ip\", \"Role\", \"Device\", \"Comment\", \"AddedAt\") VALUES (100, '::1', 'admin', 'ВМ', 'localhost для входа в админку', now()) ON CONFLICT DO NOTHING;"
+```
+
+### 6. Запустить
 
 ```bash
 dotnet run
 ```
 Порт смотри в выводе (`Now listening on: http://localhost:XXXX`).
 
-### 6. Импортировать Excel
+### 7. Импортировать Excel
 
 Открой `http://localhost:5215/Import`, загрузи `Вариант-04-Мини-CRM.xlsx`.
 
@@ -64,7 +73,7 @@ dotnet run
 - Ошибки: сделка 531 (FK, клиент 999), 532 (сумма -15000), 533 (стадия «Обдумываем»)
 - IP-доступ: **5 / 0** (4 из файла + `::1` для localhost)
 
-### 7. Проверить роли
+### 8. Проверить роли
 
 С localhost (`::1` → `admin`) — доступно всё. Для проверки отказа:
 ```powershell
@@ -98,11 +107,19 @@ curl.exe -H "X-Forwarded-For: 192.168.4.25" http://localhost:5215/Import
 - `ClientsController` — `ClientOrAdmin`, `ImportController` — `AdminOnly`
 - Проверено: `192.168.4.47` → 403, `192.168.4.25` (client) → `/Clients` ок, `/Import` 403, `127.0.0.1` (admin) → всё ок
 
+### День 2 (продолжение) — админ-панель IP + аудит-журнал
+
+- **`AccessController` + `/Access`** (`AdminOnly`): список IP-сессий (адрес, роль, устройство, TTL, дата), добавление с ролью и TTL, удаление; `::1`/`127.0.0.1` защищены от удаления; новый `Id` = `max + 1` (т.к. `ValueGeneratedNever`)
+- **`AuditInterceptor` (`DbCommandInterceptor`)**: логирует каждый SQL, реально отправленный в PostgreSQL, с привязкой к IP / роли / HTTP-методу / URL / длительности / статусу; **защита от рекурсии** — запросы к самой таблице `AuditLogs` не логируются; ошибки пишутся в `Success=false` + `Error`
+- **`AuditController` + `/Audit`** (`AdminOnly`): журнал с фильтром (по IP, по тексту SQL/URL, по периоду `from`/`to`), пагинация по 50, кнопка очистки
+- Модель `AuditLog` (+ `AuditPageVm`), миграция `AddAuditLogs`
+- В `_Layout.cshtml` добавлено меню: Клиенты / Импорт / IP-доступ / Аудит (последние три — только для `admin`)
+- Проверено: `/Access` — 200 с `::1`, 403 с `client`; добавление временного IP → доступ к `/Clients` появляется, удаление → снова 403; в `/Audit` видны все SQL импорта и навигации
+
 ### Что в работе / на следующие дни
 
-- **День 2 (остаток)**: админ-панель IP (`/Access` — список, добавление/удаление, TTL), аудит-журнал (`/Audit` с фильтром)
 - **День 3**: `Dockerfile` + `docker-compose.yml` (app + db + nginx), nginx `allow/deny` + `real_ip`, тесты xUnit (≥6 юнит + 1 интеграционный), `dotnet test` в CI
-- **День 4**: фишка варианта — экспорт воронки в Excel (ClosedXML) + Chart.js дашборд; эксперимент с `X-Forwarded-For`; README/runbook; репетиция демо
+- **День 4**: фишка варианта — экспорт воронки в Excel (ClosedXML) + Chart.js дашборд; **`KnownProxies`** (сейчас middleware принимает `X-Forwarded-For` от любого источника — подмена заголовков возможна, закроем списком доверенных прокси); README/runbook; репетиция демо
 - **День 5**: защита
 
 ---
@@ -117,6 +134,8 @@ CRM-mini/
     ├── Controllers/
     │   ├── ClientsController.cs
     │   ├── ImportController.cs
+    │   ├── AccessController.cs      # шаг 7 — панель IP
+    │   ├── AuditController.cs       # шаг 8 — журнал
     │   └── HomeController.cs
     ├── Data/AppDbContext.cs
     ├── Middleware/
@@ -126,11 +145,18 @@ CRM-mini/
     ├── Models/
     │   ├── Client.cs, Deal.cs, AccessIp.cs, Note.cs
     │   ├── ImportRun.cs, ImportError.cs
+    │   ├── AuditLog.cs              # шаг 8
+    │   ├── AuditPageVm.cs           # шаг 8 (VM фильтра/пагинации)
     │   └── ErrorViewModel.cs
-    ├── Services/ExcelImportService.cs
+    ├── Services/
+    │   ├── ExcelImportService.cs
+    │   └── AuditInterceptor.cs      # шаг 8 — DbCommandInterceptor
     ├── Views/
     │   ├── Clients/Index.cshtml, Details.cshtml
-    │   └── Import/Index.cshtml, Statistics.cshtml
+    │   ├── Import/Index.cshtml, Statistics.cshtml
+    │   ├── Access/Index.cshtml      # шаг 7
+    │   ├── Audit/Index.cshtml       # шаг 8
+    │   └── Shared/_Layout.cshtml
     ├── appsettings.json
     └── MiniCrm.csproj
 ```
@@ -145,7 +171,10 @@ CRM-mini/
 | `duplicate key` при импорте | `TRUNCATE "ImportErrors", "ImportRuns", "Notes", "Deals", "Clients", "AccessIps" RESTART IDENTITY CASCADE;` |
 | `dotnet ef: command not found` | `dotnet tool install --global dotnet-ef`, перезапустить терминал |
 | `No authenticationScheme was specified` | Проверь, что в `Program.cs` есть `AddAuthentication("IpAuth")` + `AddScheme<IpAuthHandler>` и `UseAuthentication()` перед `UseAuthorization()` |
-| `403` на localhost | Проверь, что `::1` есть в `AccessIps` (`SELECT * FROM "AccessIps";`) |
+| `403` на localhost (`IP ::1 не в белом списке`) | Таблица `AccessIps` пуста — выполни **шаг 5** (INSERT `::1`). После TRUNCATE/чистой БД — обязательно заново |
+| `null value in column "Id" of relation "AccessIps"` | У `AccessIp.Id` стоит `ValueGeneratedNever` — в INSERT передавай `Id` явно (как в шаге 5) |
+| HTML показывается как текст (кракозябры / `<!DOCTYPE html>` на экране) | В `IpRoleMiddleware` `Response.ContentType = "text/plain; charset=utf-8"` должен ставиться **только внутри блоков 403**, а не в начале метода — иначе MVC не отдаёт стили |
+| `CommandError`/`CommandErrorAsync` — не найден метод для переопределения | В EF Core 10 переименованы в `CommandFailed` / `CommandFailedAsync`, причём async-версия возвращает `Task`, а не `ValueTask` |
 | `column ... does not exist` | `dotnet ef database update` — применить миграцию |
 
 ## Полезные команды
@@ -154,9 +183,27 @@ CRM-mini/
 # Очистить БД (для повторного импорта)
 docker exec -it minicrm-pg psql -U postgres -d minicrm -c "TRUNCATE \"ImportErrors\", \"ImportRuns\", \"Notes\", \"Deals\", \"Clients\", \"AccessIps\" RESTART IDENTITY CASCADE;"
 
+# Засеять localhost (при чистой БД, до импорта)
+docker exec -it minicrm-pg psql -U postgres -d minicrm -c "INSERT INTO \"AccessIps\" (\"Id\", \"Ip\", \"Role\", \"Device\", \"Comment\", \"AddedAt\") VALUES (100, '::1', 'admin', 'ВМ', 'localhost', now()) ON CONFLICT DO NOTHING;"
+
 # Посмотреть IP-список
 docker exec -it minicrm-pg psql -U postgres -d minicrm -c "SELECT \"Ip\", \"Role\", \"TtlUntil\" FROM \"AccessIps\";"
+
+# Посмотреть последние записи аудита
+docker exec -it minicrm-pg psql -U postgres -d minicrm -c "SELECT \"Id\", \"At\", \"Ip\", \"Role\", \"Method\", \"Path\", \"DurationMs\" FROM \"AuditLogs\" ORDER BY \"Id\" DESC LIMIT 20;"
 
 # Проверить, что сделок 531/532/533 нет
 docker exec -it minicrm-pg psql -U postgres -d minicrm -c "SELECT * FROM \"Deals\" WHERE \"Id\" IN (531,532,533);"
 ```
+
+## Что изменилось по сравнению со старой версией
+
+| Раздел | Изменение |
+|---|---|
+| Описание сверху | Добавлено «админ-панель IP, аудит запросов в БД» |
+| Как запустить | Новый **шаг 5** (seed `::1`) — решает chicken‑egg с пустой `AccessIps`; шаги сдвинуты (run=6, import=7, роли=8) |
+| Что сделано | Новая секция **«День 2 (продолжение)»** с `AccessController`, `AuditInterceptor`, `AuditController`, `AddAuditLogs`, меню в `_Layout` |
+| Что в работе | Убран «День 2 (остаток)»; в День 4 явно добавлен `KnownProxies` (текущий gap по подмене XFF) |
+| Структура | + `AccessController`, `AuditController`, `AuditLog`, `AuditPageVm`, `AuditInterceptor`, `Views/Access`, `Views/Audit` |
+| Если что-то не так | + 4 новые строки: пустые `AccessIps`, `Id NOT NULL`, кракозябры/HTML‑как‑текст, `CommandFailed` в EF 10 |
+| Полезные команды | + seed `::1` и просмотр `AuditLogs` |
