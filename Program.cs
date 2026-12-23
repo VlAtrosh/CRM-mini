@@ -8,8 +8,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddScoped<ExcelImportService>();
 
-builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditInterceptor>();
+
+builder.Services.AddDbContext<AppDbContext>((sp, o) =>
+{
+    o.UseNpgsql(builder.Configuration.GetConnectionString("Default"));
+    o.AddInterceptors(sp.GetRequiredService<AuditInterceptor>());
+});
 
 builder.Services.AddAuthentication("IpAuth")
     .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions,
