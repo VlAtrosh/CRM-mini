@@ -56,7 +56,7 @@ public class ClientsController : Controller
         {
             ClientId = clientId,
             Text = text.Trim(),
-            AuthorIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            AuthorIp = HttpContext.Items["ClientIp"] as string ?? "unknown",
             CreatedAt = DateTime.UtcNow
         };
         _db.Notes.Add(note);

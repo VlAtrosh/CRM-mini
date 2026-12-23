@@ -13,6 +13,7 @@ public class AppDbContext : DbContext
     public DbSet<ImportRun> ImportRuns => Set<ImportRun>();
     public DbSet<ImportError> ImportErrors => Set<ImportError>();
     public DbSet<Note> Notes => Set<Note>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder mb)
     {
@@ -43,5 +44,7 @@ public class AppDbContext : DbContext
             .HasOne(n => n.Deal).WithMany(d => d.Notes)
             .HasForeignKey(n => n.DealId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        mb.Entity<AuditLog>().HasIndex(a => a.At);
     }
 }
