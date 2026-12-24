@@ -22,3 +22,6 @@ jobs:
 
       - name: Build
         run: dotnet build MiniCrm.csproj --no-restore
+
+      - name: Test
+        run: dotnet test tests/MiniCrm.Tests/MiniCrm.Tests.csproj --verbosity normal
