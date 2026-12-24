@@ -13,13 +13,6 @@ public async Task InvokeAsync(HttpContext ctx, AppDbContext db)
 {
     var ip = Normalize(ctx.Connection.RemoteIpAddress?.ToString());
 
-    if (ctx.Request.Headers.TryGetValue("X-Forwarded-For", out var xff))
-    {
-        var first = xff.ToString().Split(',')[0].Trim();
-        if (!string.IsNullOrEmpty(first))
-            ip = Normalize(first);
-    }
-
     ctx.Items["ClientIp"] = ip;
 
     var entry = await db.AccessIps.FirstOrDefaultAsync(a => a.Ip == ip);
