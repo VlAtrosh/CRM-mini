@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace MiniCrm;
+namespace MiniCrm.Models;
 
 public class AccessIp {
     public int Id {get; set;}

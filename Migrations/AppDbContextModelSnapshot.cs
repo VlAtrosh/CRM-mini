@@ -57,6 +57,58 @@ namespace MiniCrm.Migrations
                     b.ToTable("AccessIps");
                 });
 
+            modelBuilder.Entity("MiniCrm.Models.AuditLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Ip")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<string>("Method")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Path")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Role")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("Rows")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Sql")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Success")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.ToTable("AuditLogs");
+                });
+
             modelBuilder.Entity("MiniCrm.Models.Client", b =>
                 {
                     b.Property<int>("Id")
@@ -167,7 +219,7 @@ namespace MiniCrm.Migrations
                     b.Property<int>("AccessIpsOk")
                         .HasColumnType("integer");
 
-                    b.Property<int>("ClientErr")
+                    b.Property<int>("ClientsErr")
                         .HasColumnType("integer");
 
                     b.Property<int>("ClientsOk")
@@ -194,6 +246,42 @@ namespace MiniCrm.Migrations
                     b.ToTable("ImportRuns");
                 });
 
+            modelBuilder.Entity("MiniCrm.Models.Note", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AuthorIp")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DealId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("DealId");
+
+                    b.ToTable("Notes");
+                });
+
             modelBuilder.Entity("MiniCrm.Models.Deal", b =>
                 {
                     b.HasOne("MiniCrm.Models.Client", "Client")
@@ -216,9 +304,34 @@ namespace MiniCrm.Migrations
                     b.Navigation("Run");
                 });
 
+            modelBuilder.Entity("MiniCrm.Models.Note", b =>
+                {
+                    b.HasOne("MiniCrm.Models.Client", "Client")
+                        .WithMany("Notes")
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MiniCrm.Models.Deal", "Deal")
+                        .WithMany("Notes")
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Client");
+
+                    b.Navigation("Deal");
+                });
+
             modelBuilder.Entity("MiniCrm.Models.Client", b =>
                 {
                     b.Navigation("Deals");
+
+                    b.Navigation("Notes");
+                });
+
+            modelBuilder.Entity("MiniCrm.Models.Deal", b =>
+                {
+                    b.Navigation("Notes");
                 });
 
             modelBuilder.Entity("MiniCrm.Models.ImportRun", b =>

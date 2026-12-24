@@ -1,0 +1,36 @@
+@model List<MiniCrm.Models.Client>
+@{
+    ViewData["Title"] = "Клиенты";
+    var q = ViewData["Query"] as string;
+}
+
+<h2>Клиенты</h2>
+
+<form method="get" class="mb-3">
+    <div class="input-group" style="max-width: 500px;">
+        <input type="text" name="q" value="@q" class="form-control"
+               placeholder="Поиск: компания, контакт, email, телефон, город" />
+        <button type="submit" class="btn btn-primary">Найти</button>
+    </div>
+</form>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>ID</th><th>Компания</th><th>Контакт</th><th>Телефон</th><th>Город</th><th></th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var c in Model)
+    {
+        <tr>
+            <td>@c.Id</td>
+            <td>@c.Company</td>
+            <td>@c.Contact</td>
+            <td>@c.Phone</td>
+            <td>@c.City</td>
+            <td><a href="/Clients/Details/@c.Id" class="btn btn-sm btn-outline-primary">Карточка</a></td>
+        </tr>
+    }
+    </tbody>
+</table>

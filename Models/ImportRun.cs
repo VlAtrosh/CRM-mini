@@ -8,7 +8,7 @@ public class ImportRun {
     public DateTime StartedAt {get; set;} = DateTime.UtcNow;
     public DateTime? FinishedAt {get; set;}
     public int ClientsOk {get; set; }
-    public int ClientErr {get; set;}
+    public int ClientsErr {get; set;}
     public int DealsOk {get; set;}
     public int DealsErr {get; set;}
     public int AccessIpsOk {get; set;}

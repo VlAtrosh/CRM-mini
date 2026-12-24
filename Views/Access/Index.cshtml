@@ -1,0 +1,73 @@
+@model List<MiniCrm.Models.AccessIp>
+@{
+    ViewData["Title"] = "IP-доступ";
+    var roles = (string[])ViewData["Roles"]!;
+}
+
+<h2 class="mb-3">Админ-панель IP</h2>
+
+@if (TempData["Error"] is string err) { <div class="alert alert-danger">@err</div> }
+@if (TempData["Ok"] is string ok) { <div class="alert alert-success">@ok</div> }
+
+<div class="card mb-4">
+    <div class="card-header">Добавить IP</div>
+    <div class="card-body">
+        <form asp-action="Create" method="post" class="row g-2 align-items-end">
+            @Html.AntiForgeryToken()
+            <div class="col-md-3">
+                <label class="form-label">IP-адрес</label>
+                <input class="form-control" name="ip" placeholder="192.168.4.50" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Роль</label>
+                <select class="form-select" name="role">
+                    @foreach (var r in roles) { <option value="@r">@r</option> }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">TTL, часов</label>
+                <input class="form-control" type="number" name="ttlHours" min="1" placeholder="пусто = бессрочно" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Устройство</label>
+                <input class="form-control" name="device" placeholder="телефон / ВМ" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Комментарий</label>
+                <input class="form-control" name="comment" />
+            </div>
+            <div class="col-md-1">
+                <button class="btn btn-primary" type="submit">+</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<table class="table table-striped align-middle">
+    <thead>
+        <tr><th>#</th><th>IP</th><th>Роль</th><th>Устройство</th><th>TTL</th><th>Добавлен</th><th></th></tr>
+    </thead>
+    <tbody>
+    @foreach (var e in Model)
+    {
+        var (ttlText, ttlColor) = e.TtlUntil is null ? ("бессрочно", "secondary")
+            : e.TtlUntil < DateTime.UtcNow ? ("истёк", "danger")
+            : ($"до {e.TtlUntil:dd.MM HH:mm}", "warning");
+        <tr>
+            <td>@e.Id</td>
+            <td><code>@e.Ip</code></td>
+            <td><span class="badge bg-@(e.Role == "admin" ? "primary" : e.Role == "deny" ? "danger" : "info")">@e.Role</span></td>
+            <td>@e.Device</td>
+            <td><span class="badge bg-@ttlColor">@ttlText</span></td>
+            <td>@e.AddedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+            <td>
+                <form asp-action="Delete" method="post" onsubmit="return confirm('Удалить @e.Ip?');">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@e.Id" />
+                    <button class="btn btn-sm btn-outline-danger" type="submit">Удалить</button>
+                </form>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>

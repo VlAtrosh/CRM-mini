@@ -1,0 +1,74 @@
+@model MiniCrm.Models.AuditPageVm
+@{
+    ViewData["Title"] = "Аудит";
+    var fromStr = Model.From?.ToString("yyyy-MM-ddTHH:mm");
+    var toStr = Model.To?.ToString("yyyy-MM-ddTHH:mm");
+}
+
+<h2 class="mb-1">Аудит-журнал</h2>
+<p class="text-muted">Все запросы в БД. Всего записей: @Model.Total</p>
+
+@if (TempData["Ok"] is string ok) { <div class="alert alert-success">@ok</div> }
+
+<form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-md-2">
+        <label class="form-label">IP содержит</label>
+        <input class="form-control" name="ip" value="@Model.Ip" />
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">SQL / путь содержит</label>
+        <input class="form-control" name="q" value="@Model.Q" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">С (UTC)</label>
+        <input class="form-control" type="datetime-local" name="from" value="@fromStr" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">По (UTC)</label>
+        <input class="form-control" type="datetime-local" name="to" value="@toStr" />
+    </div>
+    <div class="col-md-3">
+        <button class="btn btn-primary" type="submit">Фильтр</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Сброс</a>
+        <button class="btn btn-outline-danger" formaction="@Url.Action("Clear")" formmethod="post"
+                onclick="return confirm('Очистить весь журнал?');">Очистить</button>
+        @Html.AntiForgeryToken()
+    </div>
+</form>
+
+<table class="table table-sm table-striped align-middle">
+    <thead>
+        <tr><th>Время (UTC)</th><th>IP</th><th>Роль</th><th>Запрос</th><th>Длит.</th><th>SQL</th></tr>
+    </thead>
+    <tbody>
+    @foreach (var a in Model.Items)
+    {
+        <tr class="@(a.Success ? "" : "table-danger")">
+            <td>@a.At.ToString("dd.MM HH:mm:ss")</td>
+            <td><code>@a.Ip</code></td>
+            <td>@a.Role</td>
+            <td>@a.Method @a.Path</td>
+            <td>@a.DurationMs ms</td>
+            <td>
+                <details>
+                    <summary class="text-nowrap">показать</summary>
+                    <pre class="small mb-0 mt-1">@a.Sql</pre>
+                </details>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+@if (Model.Pages > 1)
+{
+    <nav><ul class="pagination">
+        @for (var p = 1; p <= Math.Min(Model.Pages, 20); p++)
+        {
+            <li class="page-item @(p == Model.Page ? "active" : "")">
+                <a class="page-link" asp-action="Index" asp-route-ip="@Model.Ip" asp-route-q="@Model.Q"
+                   asp-route-from="@fromStr" asp-route-to="@toStr" asp-route-page="@p">@p</a>
+            </li>
+        }
+    </ul></nav>
+}
