@@ -1,4 +1,9 @@
-# Mini-CRM (Вариант 4)
+# Mini-CRM 
+
+![CI](https://github.com/VlAtrosh/CRM-mini/actions/workflows/ci.yml/badge.svg?branch=main)
+![.NET](https://img.shields.io/badge/.NET-10.0-512BD4)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)
+![Tests](https://img.shields.io/badge/tests-9%20passed-brightgreen)
 
 Веб-приложение на ASP.NET Core MVC + PostgreSQL. Импорт клиентов и сделок из Excel с валидацией, роли по IP (телефон — клиент, ВМ — админ), админ-панель IP, аудит запросов в БД, защита от подмены заголовков и многослойная фильтрация (nginx + app).
 
@@ -223,3 +228,5 @@ docker exec -it minicrm-db-1 psql -U postgres -d minicrm -c "SELECT * FROM \"Dea
 # Запустить тесты
 cd tests/MiniCrm.Tests && dotnet test
 ```
+
+- [Демо команыд (dev)](docs/demo.md)
