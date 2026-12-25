@@ -42,6 +42,7 @@ public class AuditInterceptor : DbCommandInterceptor
     private void Begin(DbCommand c)
     {
         if (c.CommandText.Contains(GuardTable)) { _watch.Value = null; return; }
+        if (c.CommandText.Contains("CREATE TABLE") || c.CommandText.Contains("ALTER TABLE")) { _watch.Value = null; return; }
         _watch.Value = Stopwatch.StartNew();
     }
 

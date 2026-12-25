@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using MiniCrm.Data;
 using MiniCrm.Services;
 using MiniCrm.Middleware;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,7 +30,48 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("ClientOrAdmin", p => p.RequireRole("client", "admin"));
 });
 
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+    o.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("172.16.0.0"), 12));
+    o.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("192.168.65.0"), 24));
+    o.ForwardLimit = 1;
+});
+
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+
+    if (!db.AccessIps.Any())
+    {
+        db.AccessIps.AddRange(
+            new MiniCrm.Models.AccessIp
+            {
+                Id = 100, Ip = "::1", Role = "admin",
+                Device = "ВМ (IPv6 localhost)", Comment = "Авто-сид",
+                AddedAt = DateTime.UtcNow
+            },
+            new MiniCrm.Models.AccessIp
+            {
+                Id = 101, Ip = "127.0.0.1", Role = "admin",
+                Device = "ВМ (IPv4 localhost)", Comment = "Авто-сид",
+                AddedAt = DateTime.UtcNow
+            },
+            new MiniCrm.Models.AccessIp
+            {
+                Id = 102, Ip = "192.168.65.1", Role = "admin",
+                Device = "Docker Desktop Gateway", Comment = "Авто-сид для Docker",
+                AddedAt = DateTime.UtcNow
+            }
+        );
+        db.SaveChanges();
+    }
+}
 
 if (!app.Environment.IsDevelopment())
 {
@@ -36,6 +79,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseRouting();
 
