@@ -130,12 +130,6 @@ dotnet run
   - `IntegrationTests` — 1 (импорт реального файла → 22/30/3)
   - **Итого: 9 passed**
 - **CI**: `.github/workflows/ci.yml` — Restore, Build, **Test** (`dotnet test tests/MiniCrm.Tests/MiniCrm.Tests.csproj`)
-
-### Что в работе / на следующие дни
-
-- **День 4**: фишка варианта — экспорт воронки в Excel (ClosedXML) + Chart.js дашборд; смена стадий сделок (только admin); эксперимент с `X-Forwarded-For`; README/runbook; репетиция демо
-- **День 5**: защита
-
 ---
 
 ## Структура
