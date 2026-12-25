@@ -1,6 +1,9 @@
-# Mini-CRM (Вариант 4)
+# 📄 README.md
 
-Веб-приложение на ASP.NET Core MVC + PostgreSQL. Импорт клиентов и сделок из Excel с валидацией, роли по IP (телефон — клиент, ВМ — админ), админ-панель IP, аудит запросов в БД, защита от подмены заголовков и многослойная фильтрация (nginx + app).
+```markdown
+# Mini-CRM 
+
+Веб-приложение на ASP.NET Core MVC + PostgreSQL. Импорт клиентов и сделок из Excel с валидацией, роли по IP (телефон — клиент, ВМ — админ), админ-панель IP, аудит запросов в БД, многослойная фильтрация (nginx + app), воронка продаж с дашбордом (Chart.js) и экспортом в Excel.
 
 ## Стек
 
@@ -8,12 +11,13 @@
 - PostgreSQL 16 (Docker)
 - EF Core 10 + Npgsql
 - ClosedXML (импорт/экспорт Excel)
+- Chart.js 4 (дашборд воронки)
 - xUnit (9 тестов)
 - nginx (reverse proxy, второй слой фильтрации IP)
 - Docker Compose (3 сервиса: app + db + nginx)
 - GitHub Actions (CI: build + test)
 
-## Как запустить (одной командой)
+## Как запустить 
 
 ### 1. Клонировать
 
@@ -35,7 +39,6 @@ docker compose up -d --build
 Приложение при старте само вызывает `db.Database.Migrate()` и, если таблица `AccessIps` пуста, добавляет `::1`, `127.0.0.1`, `192.168.65.1` как `admin` (авто-сид).
 
 Проверить:
-
 ```bash
 docker exec -it minicrm-db-1 psql -U postgres -d minicrm -c "SELECT \"Ip\", \"Role\" FROM \"AccessIps\" ORDER BY \"Id\";"
 ```
@@ -53,7 +56,7 @@ docker exec -it minicrm-db-1 psql -U postgres -d minicrm -c "SELECT \"Ip\", \"Ro
 
 С localhost (`192.168.65.1` → `admin`) — доступно всё.
 
-```powershell
+```bash
 curl.exe -H "X-Forwarded-For: 192.168.4.47" http://localhost/Clients
 # → 403 Forbidden (nginx deny — второй слой)
 
@@ -67,7 +70,7 @@ curl.exe -H "X-Forwarded-For: 192.168.65.1" http://localhost/Import
 # → форма импорта (admin)
 ```
 
-### 6. Запуск без Docker (локально)
+### 6. Запуск без Docker
 
 ```bash
 docker run -d --name minicrm-pg -p 5432:5432 ^
@@ -78,7 +81,6 @@ docker run -d --name minicrm-pg -p 5432:5432 ^
 dotnet ef database update
 dotnet run
 ```
-
 Порт смотри в выводе (`Now listening on: http://localhost:XXXX`).
 
 ---
@@ -126,10 +128,14 @@ dotnet run
   - **Итого: 9 passed**
 - **CI**: `.github/workflows/ci.yml` — Restore, Build, **Test** (`dotnet test tests/MiniCrm.Tests/MiniCrm.Tests.csproj`)
 
-### Что в работе / на следующие дни
+### День 4 — Воронка + дашборд + смена стадий (фишка варианта)
 
-- **День 4**: фишка варианта — экспорт воронки в Excel (ClosedXML) + Chart.js дашборд; смена стадий сделок (только admin); эксперимент с `X-Forwarded-For`; README/runbook; репетиция демо
-- **День 5**: защита
+- **`FunnelService`**: агрегация сделок по стадиям (`GroupBy` → `COUNT` + `SUM(Amount)`), справочник `ValidStages` (8 стадий: Первичный контакт, КП отправлено, Переговоры, Договор, Оплата, В работе, Закрыта успешно, Закрыта неуспешно), **экспорт в Excel** через ClosedXML (2 листа: «Воронка» со сводкой + «Сделки» с построчной выгрузкой)
+- **`FunnelController` + `/Funnel`** (`AdminOnly`): HTML-дашборд с **Chart.js** (столбчатая `bar` по количеству + кольцевая `doughnut` по сумме), карточки-счётчики, кнопка экспорта, эндпоинт `/Funnel/Json` для асинхронной загрузки данных
+- **`DealsController` + `/Deals`** (`AdminOnly`): список сделок с фильтром по стадии (кнопки), **inline-смена стадии** через POST с валидацией по `ValidStages` (неизвестная стадия → ошибка, запись в БД не идёт)
+- Модель `FunnelVm` (+ `FunnelStageStat`), миграции не потребовались (схема БД не менялась)
+- В `_Layout.cshtml` добавлены пункты «Воронка» и «Сделки» (только `admin`)
+- Проверено: `/Funnel` рисует 2 графика + таблицу, `/Funnel/Export` скачивает xlsx с 2 листами, смена стадии в `/Deals` обновляет БД и пересчитывает воронку, `192.168.4.25` → 403 на `/Funnel` и `/Deals`, в `/Audit` видны `SELECT ... GROUP BY`, `UPDATE "Deals" SET "Stage"`, `SELECT "Deals"` для экспорта
 
 ---
 
@@ -139,44 +145,50 @@ dotnet run
 CRM-mini/
 ├── .github/workflows/ci.yml
 ├── README.md
-└── MiniCrm/
-    ├── Controllers/
-    │   ├── ClientsController.cs
-    │   ├── ImportController.cs
-    │   ├── AccessController.cs      # шаг 7 — панель IP
-    │   ├── AuditController.cs       # шаг 8 — журнал
-    │   └── HomeController.cs
-    ├── Data/AppDbContext.cs
-    ├── Middleware/
-    │   ├── IpRoleMiddleware.cs
-    │   └── IpAuthHandler.cs
-    ├── Migrations/
-    ├── Models/
-    │   ├── Client.cs, Deal.cs, AccessIp.cs, Note.cs
-    │   ├── ImportRun.cs, ImportError.cs
-    │   ├── AuditLog.cs, AuditPageVm.cs
-    │   └── ErrorViewModel.cs
-    ├── Services/
-    │   ├── ExcelImportService.cs
-    │   └── AuditInterceptor.cs
-    ├── Views/
-    │   ├── Clients/Index.cshtml, Details.cshtml
-    │   ├── Import/Index.cshtml, Statistics.cshtml
-    │   ├── Access/Index.cshtml
-    │   ├── Audit/Index.cshtml
-    │   └── Shared/_Layout.cshtml
-    ├── tests/
-    │   └── MiniCrm.Tests/
-    │       ├── ExcelImportServiceTests.cs
-    │       ├── IpRoleTests.cs
-    │       ├── IntegrationTests.cs
-    │       └── test-data/Вариант-04-Мини-CRM.xlsx
-    ├── Dockerfile
-    ├── .dockerignore
-    ├── docker-compose.yml
-    ├── nginx/nginx.conf
-    ├── appsettings.json
-    └── MiniCrm.csproj
+
+├── Controllers/
+│   ├── ClientsController.cs
+│   ├── ImportController.cs
+│   ├── AccessController.cs      # шаг 7 — панель IP
+│   ├── AuditController.cs       # шаг 8 — журнал
+│   ├── FunnelController.cs      # день 4 — воронка + экспорт
+│   ├── DealsController.cs       # день 4 — список + смена стадий
+│   └── HomeController.cs
+├── Data/AppDbContext.cs
+├── Middleware/
+│   ├── IpRoleMiddleware.cs
+│   └── IpAuthHandler.cs
+├── Migrations/
+├── Models/
+│   ├── Client.cs, Deal.cs, AccessIp.cs, Note.cs
+│   ├── ImportRun.cs, ImportError.cs
+│   ├── AuditLog.cs, AuditPageVm.cs
+│   ├── FunnelVm.cs              # день 4
+│   └── ErrorViewModel.cs
+├── Services/
+│   ├── ExcelImportService.cs
+│   ├── AuditInterceptor.cs
+│   └── FunnelService.cs         # день 4 — агрегация + экспорт Excel
+├── Views/
+│   ├── Clients/Index.cshtml, Details.cshtml
+│   ├── Import/Index.cshtml, Statistics.cshtml
+│   ├── Access/Index.cshtml
+│   ├── Audit/Index.cshtml
+│   ├── Funnel/Index.cshtml      # день 4 — дашборд Chart.js
+│   ├── Deals/Index.cshtml       # день 4 — список сделок
+│   └── Shared/_Layout.cshtml
+├── tests/
+│   └── MiniCrm.Tests/
+│       ├── ExcelImportServiceTests.cs
+│       ├── IpRoleTests.cs
+│       ├── IntegrationTests.cs
+│       └── test-data/Вариант-04-Мини-CRM.xlsx
+├── Dockerfile
+├── .dockerignore
+├── docker-compose.yml
+├── nginx/nginx.conf
+├── appsettings.json
+└── MiniCrm.csproj
 ```
 
 ---
@@ -198,6 +210,9 @@ CRM-mini/
 | `MSB4066: нераспознанный атрибут "Remove"` | `Compile Remove` — в отдельном `<ItemGroup>`, не внутри `PackageReference` |
 | `CS0579: Повторяющийся атрибут` | Тесты внутри `MiniCrm/` — добавь `<Compile Remove="tests\**" />` в `MiniCrm.csproj` |
 | `InMemory 11.0.1 несовместим с net10.0` | `dotnet add package Microsoft.EntityFrameworkCore.InMemory --version 10.0.4` |
+| Графики `/Funnel` пустые | Chart.js грузится с CDN — нужен интернет. Либо загрузи `chart.umd.min.js` в `wwwroot/lib` и поправь `<script src>` |
+| «Неизвестная стадия: …» при смене | Значение не в `FunnelService.ValidStages` — сверь список со стадиями в листе «Сделки» Excel |
+| Экспорт скачался пустым | Не импортирован Excel — сначала `/Import`, потом `/Funnel/Export` |
 
 ## Полезные команды
 
@@ -211,8 +226,14 @@ docker compose logs app --tail 50
 # Очистить БД (для повторного импорта)
 docker exec -it minicrm-db-1 psql -U postgres -d minicrm -c "TRUNCATE \"ImportErrors\", \"ImportRuns\", \"Notes\", \"Deals\", \"Clients\", \"AccessIps\" RESTART IDENTITY CASCADE;"
 
+# Засеять localhost (при чистой БД, до импорта)
+docker exec -it minicrm-db-1 psql -U postgres -d minicrm -c "INSERT INTO \"AccessIps\" (\"Id\", \"Ip\", \"Role\", \"Device\", \"Comment\", \"AddedAt\") VALUES (100, '::1', 'admin', 'ВМ', 'localhost', now()) ON CONFLICT DO NOTHING;"
+
 # Посмотреть IP-список
 docker exec -it minicrm-db-1 psql -U postgres -d minicrm -c "SELECT \"Ip\", \"Role\", \"TtlUntil\" FROM \"AccessIps\";"
+
+# Посмотреть реальные стадии в БД
+docker exec -it minicrm-db-1 psql -U postgres -d minicrm -c "SELECT \"Stage\", COUNT(*), SUM(\"Amount\") FROM \"Deals\" GROUP BY \"Stage\" ORDER BY \"Stage\";"
 
 # Посмотреть последние записи аудита
 docker exec -it minicrm-db-1 psql -U postgres -d minicrm -c "SELECT \"Id\", \"At\", \"Ip\", \"Role\", \"Method\", \"Path\", \"DurationMs\" FROM \"AuditLogs\" ORDER BY \"Id\" DESC LIMIT 20;"
@@ -223,3 +244,6 @@ docker exec -it minicrm-db-1 psql -U postgres -d minicrm -c "SELECT * FROM \"Dea
 # Запустить тесты
 cd tests/MiniCrm.Tests && dotnet test
 ```
+```
+
+---
