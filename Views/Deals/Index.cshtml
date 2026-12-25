@@ -1,0 +1,51 @@
+@model List<MiniCrm.Models.Deal>
+@{
+    ViewData["Title"] = "Сделки";
+    var stages = (string[])ViewData["Stages"]!;
+    var current = ViewData["CurrentStage"] as string;
+}
+
+<h2 class="mb-3">Сделки</h2>
+
+@if (TempData["Error"] is string err) { <div class="alert alert-danger">@err</div> }
+@if (TempData["Ok"] is string ok) { <div class="alert alert-success">@ok</div> }
+
+<div class="mb-3 d-flex gap-2 flex-wrap">
+    <a class="btn btn-sm @(current is null ? "btn-primary" : "btn-outline-secondary")"
+       asp-action="Index">Все</a>
+    @foreach (var s in stages)
+    {
+        <a class="btn btn-sm @(current == s ? "btn-primary" : "btn-outline-secondary")"
+           asp-action="Index" asp-route-stage="@s">@s</a>
+    }
+</div>
+
+<table class="table table-sm table-striped align-middle">
+    <thead>
+        <tr><th>ID</th><th>Клиент</th><th>Стадия</th><th>Сумма</th><th>Сменить</th></tr>
+    </thead>
+    <tbody>
+    @foreach (var d in Model)
+    {
+        <tr>
+            <td>@d.Id</td>
+            <td>@d.Client?.Company</td>
+            <td><span class="badge bg-info">@d.Stage</span></td>
+            <td>@d.Amount.ToString("# ##0") ₽</td>
+            <td>
+                <form asp-action="SetStage" method="post" class="d-flex gap-1">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@d.Id" />
+                    <select name="stage" class="form-select form-select-sm" style="width:auto">
+                        @foreach (var s in stages)
+                        {
+                            <option value="@s" selected="@(s == d.Stage)">@s</option>
+                        }
+                    </select>
+                    <button class="btn btn-sm btn-outline-primary" type="submit">OK</button>
+                </form>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
