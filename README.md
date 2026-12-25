@@ -228,3 +228,14 @@ docker exec -it minicrm-db-1 psql -U postgres -d minicrm -c "SELECT * FROM \"Dea
 # Запустить тесты
 cd tests/MiniCrm.Tests && dotnet test
 ```
+
+## Скриншоты
+
+<img width="1771" height="922" alt="Screenshot_1" src="https://github.com/user-attachments/assets/a6ba8d9d-1776-4ed1-8451-2d78b8504f29" />
+
+<img width="1775" height="919" alt="Screenshot_2" src="https://github.com/user-attachments/assets/c0622aec-8435-48db-be96-ed123dc93194" />
+
+<img width="1752" height="916" alt="Screenshot_3" src="https://github.com/user-attachments/assets/e303e2bc-c77f-4517-af05-f909efe18c49" />
+
+
+

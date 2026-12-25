@@ -1,0 +1,104 @@
+@model MiniCrm.Models.FunnelVm
+@{
+    ViewData["Title"] = "Воронка";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Воронка сделок</h2>
+    <a class="btn btn-success" asp-action="Export">⬇ Скачать Excel</a>
+</div>
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <h6 class="text-muted">Всего сделок</h6>
+                <h3>@Model.TotalDeals</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <h6 class="text-muted">Общая сумма</h6>
+                <h3>@Model.TotalValue.ToString("# ##0") ₽</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <h6 class="text-muted">Стадий</h6>
+                <h3>@Model.Stages.Count</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-header">Количество сделок по стадиям</div>
+            <div class="card-body"><canvas id="barChart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-header">Доля стадий</div>
+            <div class="card-body"><canvas id="pieChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header">Таблица</div>
+    <table class="table table-sm mb-0">
+        <thead><tr><th>Стадия</th><th>Кол-во</th><th>Сумма</th><th>Доля</th></tr></thead>
+        <tbody>
+        @foreach (var s in Model.Stages)
+        {
+            <tr>
+                <td>@s.Stage</td>
+                <td>@s.Count</td>
+                <td>@s.TotalValue.ToString("# ##0") ₽</td>
+                <td>@(Model.TotalDeals > 0 ? Math.Round(100m * s.Count / Model.TotalDeals, 1) : 0)%</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    fetch('/Funnel/Json').then(r => r.json()).then(data => {
+        const labels = data.stages.map(s => s.stage);
+        const counts = data.stages.map(s => s.count);
+        const values = data.stages.map(s => s.totalValue);
+        const colors = ['#0d6efd','#6610f2','#6f42c1','#d63384','#dc3545','#fd7e14','#198754'];
+
+        new Chart(document.getElementById('barChart'), {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [{
+                    label: 'Кол-во сделок',
+                    data: counts,
+                    backgroundColor: colors
+                }]
+            },
+            options: { responsive: true, plugins: { legend: { display: false } } }
+        });
+
+        new Chart(document.getElementById('pieChart'), {
+            type: 'doughnut',
+            data: {
+                labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: colors
+                }]
+            },
+            options: { responsive: true }
+        });
+    });
+</script>
