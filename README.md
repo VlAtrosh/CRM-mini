@@ -142,7 +142,6 @@ dotnet run
 CRM-mini/
 ├── .github/workflows/ci.yml
 ├── README.md
-
 ├── Controllers/
 │   ├── ClientsController.cs
 │   ├── ImportController.cs
@@ -241,3 +240,10 @@ docker exec -it minicrm-db-1 psql -U postgres -d minicrm -c "SELECT * FROM \"Dea
 # Запустить тесты
 cd tests/MiniCrm.Tests && dotnet test
 ```
+## Скриншоты 
+
+<img width="1909" height="991" alt="image" src="https://github.com/user-attachments/assets/f8b356ac-6bbc-44d3-a285-3c87d961bc04" />
+
+<img width="1907" height="982" alt="image" src="https://github.com/user-attachments/assets/caf576db-3d60-493e-8ddc-43a74d91f4d2" />
+
+<img width="1902" height="995" alt="image" src="https://github.com/user-attachments/assets/719fe00c-14df-479b-b8fb-8f25e04719a8" />
